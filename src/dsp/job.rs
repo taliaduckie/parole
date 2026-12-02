@@ -45,32 +45,32 @@ impl<T: Send + 'static> DspJob<T> {
 mod tests {
     use super::*;
     use eframe::egui;
+    use std::time::{Duration, Instant};
+
+    fn wait_for_poll<T: Send + 'static>(job: &DspJob<T>) -> T {
+        // A fixed number of yields can finish before the OS schedules the worker.
+        let deadline = Instant::now() + Duration::from_secs(2);
+        loop {
+            if let Some(result) = job.poll() {
+                return result;
+            }
+            assert!(Instant::now() < deadline, "job never produced a result");
+            std::thread::sleep(Duration::from_millis(1));
+        }
+    }
 
     #[test]
     fn job_returns_result_eventually() {
         let ctx = egui::Context::default();
         let job = DspJob::spawn(ctx, || 42_i32);
-        // poll until ready — should be near-instant for trivial work, but no
-        // sleep loop because that's how flakes are born. small bounded retries
-        for _ in 0..1000 {
-            if let Some(v) = job.poll() {
-                assert_eq!(v, 42);
-                return;
-            }
-            std::thread::yield_now();
-        }
-        panic!("job never produced a result");
+        assert_eq!(wait_for_poll(&job), 42);
     }
 
     #[test]
     fn job_poll_returns_none_after_consumed() {
         let ctx = egui::Context::default();
         let job = DspJob::spawn(ctx, || "done".to_string());
-        for _ in 0..1000 {
-            if job.poll().is_some() { break; }
-            std::thread::yield_now();
-        }
-        // After the first successful poll the channel is drained
+        assert_eq!(wait_for_poll(&job), "done");
         assert!(job.poll().is_none());
     }
 
