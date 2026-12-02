@@ -13,7 +13,10 @@ pub struct EditHistory {
 
 impl EditHistory {
     pub fn reset(&mut self, grid: &TextGrid) {
-        *self = Self { saved: Some(grid.clone()), ..Self::default() };
+        *self = Self {
+            saved: Some(grid.clone()),
+            ..Self::default()
+        };
     }
 
     pub fn mark_saved(&mut self, grid: &TextGrid) {
@@ -38,9 +41,13 @@ impl EditHistory {
         self.undo.push_back(grid);
     }
 
-    pub fn can_undo(&self) -> bool { !self.undo.is_empty() }
+    pub fn can_undo(&self) -> bool {
+        !self.undo.is_empty()
+    }
 
-    pub fn can_redo(&self) -> bool { !self.redo.is_empty() }
+    pub fn can_redo(&self) -> bool {
+        !self.redo.is_empty()
+    }
 
     pub fn undo(&mut self, grid: &mut TextGrid) {
         if let Some(previous) = self.undo.pop_back() {
@@ -63,8 +70,14 @@ mod tests {
     #[test]
     fn redo_tracks_save_checkpoint_and_new_edits_clear_it() {
         let mut grid = TextGrid {
-            xmin: 0.0, xmax: 2.0,
-            tiers: vec![Tier::Point { name: "events".into(), xmin: 0.0, xmax: 2.0, points: vec![] }],
+            xmin: 0.0,
+            xmax: 2.0,
+            tiers: vec![Tier::Point {
+                name: "events".into(),
+                xmin: 0.0,
+                xmax: 2.0,
+                points: vec![],
+            }],
         };
         let mut history = EditHistory::default();
         history.reset(&grid);
