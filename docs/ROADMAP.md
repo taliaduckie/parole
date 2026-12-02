@@ -22,7 +22,15 @@ recordings instead of claiming a general UX or accuracy advantage.
 
 Check out the branch under review and launch with `cargo run --locked`. Open
 a WAV, then **Open TextGrid…** and select `tests/fixtures/praat-long.TextGrid`
-with a matching 2.3-second test WAV, or use a known matching file pair. Check:
+with a matching 2.3-second test WAV, or use a known matching file pair. To
+generate the test WAV with FFmpeg:
+
+```bash
+ffmpeg -f lavfi -i 'sine=frequency=440:sample_rate=16000:duration=2.3' /tmp/parole-smoke.wav
+cargo run --locked -- /tmp/parole-smoke.wav
+```
+
+Check:
 
 1. File dialogs open, the waveform and TextGrid line up, and audio plays.
 2. Starting from the editor, use Tab/Shift+Tab and Enter/Space to add, move,

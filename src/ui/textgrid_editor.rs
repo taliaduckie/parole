@@ -200,7 +200,7 @@ pub fn show(ctx: &egui::Context, app: &mut PraatlyApp) {
                 });
             }
             ui.add_enabled_ui(!app.ui.confirm_discard_textgrid, |ui| {
-                ui.push_id(&path, |ui| {
+                ui.push_id(path, |ui| {
             ui.horizontal(|ui| {
                 undo = ui.add_enabled(app.textgrid_history.can_undo(), egui::Button::new("Undo grid edit")).clicked();
                 redo = ui.add_enabled(app.textgrid_history.can_redo(), egui::Button::new("Redo grid edit")).clicked();
@@ -327,7 +327,8 @@ enum HistoryShortcut {
 }
 
 fn history_shortcut(ctx: &egui::Context) -> Option<HistoryShortcut> {
-    if ctx.wants_keyboard_input() {
+    let focused = ctx.memory(|memory| memory.focused());
+    if focused.is_some_and(|id| egui::TextEdit::load_state(ctx, id).is_some()) {
         return None;
     }
     ctx.input_mut(|input| {
@@ -396,6 +397,16 @@ mod tests {
         ] {
             let _ = ctx.run(input, |ctx| assert_eq!(history_shortcut(ctx), expected));
         }
+
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            egui::CentralPanel::default().show(ctx, |ui| {
+                ui.button("Undo grid edit").request_focus();
+            });
+        });
+        let _ = ctx.run(key(command), |ctx| {
+            assert!(ctx.wants_keyboard_input());
+            assert_eq!(history_shortcut(ctx), Some(HistoryShortcut::Undo));
+        });
 
         let mut label = "test label".into();
         let _ = ctx.run(egui::RawInput::default(), |ctx| {
