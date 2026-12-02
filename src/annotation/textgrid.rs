@@ -3,6 +3,8 @@ use serde::{Deserialize, Serialize};
 
 mod edit;
 pub use edit::TimingEdit;
+mod history;
+pub use history::EditHistory;
 mod praat;
 pub use praat::TextGridError;
 
