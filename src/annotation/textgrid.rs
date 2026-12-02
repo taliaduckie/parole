@@ -1,6 +1,8 @@
 use eframe::egui;
 use serde::{Deserialize, Serialize};
 
+mod edit;
+pub use edit::TimingEdit;
 mod praat;
 pub use praat::TextGridError;
 
