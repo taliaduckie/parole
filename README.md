@@ -10,7 +10,7 @@ Parole is still a prototype; see the [roadmap](docs/ROADMAP.md) for what's missi
 - Spectrogram — STFT with configurable window/overlap, viridis colour map
 - Pitch tracking — autocorrelation F0 extraction
 - Formant analysis — LPC-based F1/F2/F3 with overlay on spectrogram
-- TextGrid — import Praat text files, view interval and point tiers, edit labels, and export a copy
+- TextGrid — import Praat text files, view interval and point tiers, edit labels and timing, and export a copy
 - Audio playback — play selection or full file
 
 ## Working with a TextGrid
@@ -18,8 +18,16 @@ Parole is still a prototype; see the [roadmap](docs/ROADMAP.md) for what's missi
 1. Open the associated audio file.
 2. Choose **Open TextGrid…** and select the annotation file. Both long and
    short Praat text formats are supported, with UTF-8 or BOM-marked UTF-16.
-3. Edit labels in **TextGrid annotations**. Times, boundaries and tier
-   definitions are read-only for now.
+3. In **TextGrid annotations**, pick a tier and (for a move or removal) a boundary
+   or point. Enter its new position in seconds for an insert or move. Use **Tab**
+   and **Shift+Tab** to reach the controls, and **Enter** or **Space** to press a
+   focused button. Edit labels below the timing controls.
+   - Inserting a boundary keeps the existing label on the left. Removing one
+     keeps the nonempty label; if two different labels would be merged, edit
+     the labels first so neither is silently discarded.
+   - **Undo grid edit** and **Redo grid edit** cover timing and label changes.
+     With no text field focused, use Ctrl+Z / Ctrl+Shift+Z (Cmd on macOS) when
+     the editor is open. Tier definitions are still read-only.
 4. Choose **Save TextGrid copy…** and give it a new name. The copy uses Praat's
    long text format; existing files are never overwritten.
 
