@@ -14,7 +14,7 @@ use crate::dsp::{
     pitch::{PitchSettings, PitchTrack},
     spectrogram::{SpectrogramData, SpectrogramSettings},
 };
-use crate::annotation::textgrid::TextGrid;
+use crate::annotation::textgrid::{EditHistory, TextGrid};
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum SaveFormat {
@@ -196,6 +196,7 @@ pub struct UiState {
     pub show_settings: bool,
     pub show_textgrid_editor: bool,
     pub confirm_discard_textgrid: bool,
+    pub textgrid_timing: crate::ui::textgrid_editor::TimingControls,
     pub status:        Option<StatusMessage>,
 }
 
@@ -216,6 +217,7 @@ pub struct PraatlyApp {
     pub textgrid:  TextGrid,
     pub textgrid_path: Option<PathBuf>,
     pub textgrid_dirty: bool,
+    pub textgrid_history: EditHistory,
     pub audio_path: Option<PathBuf>,
     pub player:    AudioPlayer,
 
@@ -238,6 +240,7 @@ impl PraatlyApp {
             textgrid:  TextGrid::default(),
             textgrid_path: None,
             textgrid_dirty: false,
+            textgrid_history: EditHistory::default(),
             audio_path: None,
             player:    AudioPlayer::new(),
             recording: RecordingState::new(),
@@ -294,6 +297,8 @@ impl PraatlyApp {
             .and_then(|bytes| TextGrid::from_bytes(&bytes).map_err(|e| e.to_string()));
         match parsed {
             Ok(grid) => {
+                self.textgrid_history.reset(&grid);
+                self.ui.textgrid_timing = Default::default();
                 self.textgrid = grid;
                 self.textgrid_path = Some(path);
                 self.textgrid_dirty = false;
@@ -315,6 +320,7 @@ impl PraatlyApp {
             .and_then(|content| write_new_textgrid(&path, content.as_bytes()).map_err(|e| e.to_string()));
         match result {
             Ok(()) => {
+                self.textgrid_history.mark_saved(&self.textgrid);
                 self.textgrid_path = Some(path);
                 self.textgrid_dirty = false;
                 self.ui.confirm_discard_textgrid = false;
@@ -325,6 +331,8 @@ impl PraatlyApp {
     }
 
     pub fn close_textgrid(&mut self) {
+        self.textgrid_history = EditHistory::default();
+        self.ui.textgrid_timing = Default::default();
         self.textgrid = TextGrid::default();
         self.textgrid_path = None;
         self.textgrid_dirty = false;
@@ -450,10 +458,12 @@ fn apply_zoom_shortcuts(ctx: &egui::Context, view: &mut ViewState, duration: Opt
     if ctx.wants_keyboard_input() {
         return;
     }
-    let (zoom_sel, zoom_all) = ctx.input(|i| (
+    let (zoom_sel, zoom_all) = ctx.input(|i| if i.modifiers.alt || i.modifiers.ctrl || i.modifiers.mac_cmd {
+        (false, false)
+    } else { (
         i.key_pressed(egui::Key::Z) && !i.modifiers.shift,
         (i.key_pressed(egui::Key::Z) && i.modifiers.shift) || i.key_pressed(egui::Key::A),
-    ));
+    ) });
     if zoom_sel {
         view.zoom_to_selection();
     }
