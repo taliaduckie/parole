@@ -1,4 +1,4 @@
-//! Audio loading via symphonia. Decodes WAV/FLAC/MP3 to interleaved f32
+//! Audio loading via symphonia. Decodes WAV/AIFF/FLAC/MP3 to interleaved f32
 //! symphonia does the heavy lifting here. we just hold the door open
 
 use anyhow::{Context, Result};
@@ -233,6 +233,41 @@ mod tests {
         assert_eq!(loaded.samples.len(), 6);
         // duration = 3 frames / 44100Hz
         assert!((loaded.duration_secs() - 3.0 / 44100.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn load_audio_matches_wav_for_16bit_pcm_aiff() {
+        let dir = tempfile::tempdir().unwrap();
+        let wav = dir.path().join("pcm16-stereo.wav");
+        let aiff = dir.path().join("pcm16-stereo.aiff");
+        let samples: [i16; 8] = [i16::MIN, i16::MAX, -1024, 1024, -1, 1, 0, 3000];
+        write_pcm16_wav(&wav, &samples, 44100, 2);
+
+        // AIFF stores interleaved 16-bit PCM in big-endian order.
+        let sample_bytes = (samples.len() * 2) as u32;
+        let mut bytes = b"FORM".to_vec();
+        bytes.extend_from_slice(&(46 + sample_bytes).to_be_bytes());
+        bytes.extend_from_slice(b"AIFFCOMM");
+        bytes.extend_from_slice(&18u32.to_be_bytes());
+        bytes.extend_from_slice(&2u16.to_be_bytes());
+        bytes.extend_from_slice(&((samples.len() / 2) as u32).to_be_bytes());
+        bytes.extend_from_slice(&16u16.to_be_bytes());
+        // 44100 Hz as an 80-bit extended-precision float.
+        bytes.extend_from_slice(&[0x40, 0x0e, 0xac, 0x44, 0, 0, 0, 0, 0, 0]);
+        bytes.extend_from_slice(b"SSND");
+        bytes.extend_from_slice(&(8 + sample_bytes).to_be_bytes());
+        bytes.extend_from_slice(&[0; 8]); // Sound data offset and block size.
+        for sample in samples {
+            bytes.extend_from_slice(&sample.to_be_bytes());
+        }
+        std::fs::write(&aiff, bytes).unwrap();
+
+        let wav = load_audio(&wav).unwrap();
+        let aiff = load_audio(&aiff).unwrap();
+        assert_eq!(aiff.sample_rate, 44100);
+        assert_eq!(aiff.channels, 2);
+        assert_eq!(aiff.samples.len(), samples.len());
+        assert_eq!(aiff.samples, wav.samples);
     }
 
     #[test]
