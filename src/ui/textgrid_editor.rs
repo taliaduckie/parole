@@ -361,7 +361,10 @@ pub fn open_dialog(app: &mut PraatlyApp) {
 }
 
 pub(crate) fn label_field(ui: &mut egui::Ui, label: &mut String) -> egui::Response {
-    ui.add(egui::TextEdit::multiline(label).desired_rows(1))
+    ui.add(egui::TextEdit::multiline(label).desired_rows(1).font(
+        egui::FontId::new(ui.text_style_height(&egui::TextStyle::Body),
+            crate::annotation::textgrid::annotation_family()),
+    ))
 }
 
 #[cfg(test)]

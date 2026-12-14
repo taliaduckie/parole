@@ -251,6 +251,7 @@ impl PraatlyApp {
         let mut visuals = egui::Visuals::dark();
         visuals.window_rounding = egui::Rounding::same(8.0);
         cc.egui_ctx.set_visuals(visuals);
+        crate::annotation::textgrid::install_annotation_font(&cc.egui_ctx);
 
         let mut app = Self {
             buffer:    None,

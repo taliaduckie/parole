@@ -8,6 +8,22 @@ pub use history::EditHistory;
 mod praat;
 pub use praat::TextGridError;
 
+const CHARIS_NAME: &str = "Charis";
+const CHARIS_REGULAR: &[u8] = include_bytes!("../../assets/charis/Charis-Regular.ttf");
+
+pub(crate) fn annotation_family() -> egui::FontFamily {
+    egui::FontFamily::Name("textgrid-annotation".into())
+}
+
+pub(crate) fn install_annotation_font(ctx: &egui::Context) {
+    let mut fonts = egui::FontDefinitions::default();
+    fonts.font_data.insert(CHARIS_NAME.into(), egui::FontData::from_static(CHARIS_REGULAR));
+    let mut annotation = vec![CHARIS_NAME.into()];
+    annotation.extend(fonts.families[&egui::FontFamily::Proportional].iter().cloned());
+    fonts.families.insert(annotation_family(), annotation);
+    ctx.set_fonts(fonts);
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Interval { pub start: f64, pub end: f64, pub label: String }
 
@@ -51,7 +67,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut crate::app::PraatlyApp, height: f32) {
     for (ti, tier) in app.textgrid.tiers.iter().enumerate() {
         let ty = rect.top() + ti as f32 * tier_h;
         painter.text(egui::pos2(rect.left() + 4.0, ty + 8.0), egui::Align2::LEFT_TOP,
-            tier.name(), egui::FontId::monospace(11.0), egui::Color32::GRAY);
+            tier.name(), egui::FontId::new(11.0, annotation_family()), egui::Color32::GRAY);
 
         let row = egui::Rect::from_min_max(
             egui::pos2(rect.left(), ty),
@@ -71,7 +87,7 @@ pub fn show(ui: &mut egui::Ui, app: &mut crate::app::PraatlyApp, height: f32) {
                     let clipped = row_painter.with_clip_rect(r);
                     row_painter.rect_stroke(r, 2.0, egui::Stroke::new(1.0_f32, egui::Color32::from_rgb(70, 70, 110)));
                     clipped.text(r.center(), egui::Align2::CENTER_CENTER, &interval.label,
-                        egui::FontId::default(), egui::Color32::WHITE);
+                        egui::FontId::new(12.0, annotation_family()), egui::Color32::WHITE);
                 }
             }
             Tier::Point { points, .. } => {
@@ -86,9 +102,26 @@ pub fn show(ui: &mut egui::Ui, app: &mut crate::app::PraatlyApp, height: f32) {
                     );
                     row_painter.text(egui::pos2(px, (top + bottom) * 0.5),
                         egui::Align2::CENTER_CENTER, &point.label,
-                        egui::FontId::default(), egui::Color32::WHITE);
+                        egui::FontId::new(12.0, annotation_family()), egui::Color32::WHITE);
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod annotation_font_tests {
+    use super::*;
+
+    #[test]
+    fn annotation_family_has_representative_ipa_glyphs() {
+        let ctx = egui::Context::default();
+        install_annotation_font(&ctx);
+        let _ = ctx.run(egui::RawInput::default(), |ctx| {
+            let font = egui::FontId::new(14.0, annotation_family());
+            for sample in ["t͡ʃʰ", "ɡʷ", "ɑ̃ː", "n̩", "ʔəɹ", "ɲʎɬɮ", "ǃǂǁ"] {
+                assert!(ctx.fonts(|fonts| fonts.has_glyphs(&font, sample)), "{sample}");
+            }
+        });
     }
 }
