@@ -565,6 +565,7 @@ mod tests {
     #[test]
     fn editing_multiline_annotation_does_not_zoom() {
         let ctx = egui::Context::default();
+        crate::annotation::textgrid::install_annotation_font(&ctx);
         let mut label = String::from("first\nsecond");
         let mut view = view(1.0, 6.0);
         view.selection = Some((2.0, 4.0));

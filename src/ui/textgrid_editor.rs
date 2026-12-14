@@ -388,6 +388,7 @@ mod tests {
     #[test]
     fn grid_shortcuts_distinguish_redo_and_respect_text_focus() {
         let ctx = egui::Context::default();
+        crate::annotation::textgrid::install_annotation_font(&ctx);
         let command = egui::Modifiers::COMMAND | egui::Modifiers::CTRL;
         for (input, expected) in [
             (key(command), Some(HistoryShortcut::Undo)),
