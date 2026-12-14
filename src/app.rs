@@ -109,6 +109,7 @@ pub struct ViewState {
     pub start:            f64,
     pub end:              f64,
     pub selection:        Option<(f64, f64)>,
+    selection_anchor:     Option<f64>,
     pub show_spectrogram: bool,
     pub show_pitch:       bool,
     pub show_formants:    bool,
@@ -121,6 +122,7 @@ impl Default for ViewState {
             start: 0.0,
             end: 5.0,
             selection: None,
+            selection_anchor: None,
             show_spectrogram: true,
             show_pitch:       true,
             show_formants:    true,
@@ -134,6 +136,21 @@ impl Default for ViewState {
 const MIN_VIEW_DURATION: f64 = 1e-3;
 
 impl ViewState {
+    pub(crate) fn begin_selection(&mut self, anchor: f64) {
+        self.selection_anchor = Some(anchor);
+        self.selection = Some((anchor, anchor));
+    }
+
+    pub(crate) fn extend_selection(&mut self, end: f64) {
+        if let Some(anchor) = self.selection_anchor {
+            self.selection = Some((anchor.min(end), anchor.max(end)));
+        }
+    }
+
+    pub(crate) fn finish_selection(&mut self) {
+        self.selection_anchor = None;
+    }
+
     /// Zoom in so the current selection fills the view. Clears the selection
     /// since you're now looking at exactly that range — no need to highlight
     pub fn zoom_to_selection(&mut self) {
@@ -523,6 +540,25 @@ mod tests {
 
     fn view(start: f64, end: f64) -> ViewState {
         ViewState { start, end, ..ViewState::default() }
+    }
+
+    #[test]
+    fn waveform_drag_replaces_old_range_and_keeps_the_press_anchor() {
+        let mut v = view(0.0, 3.0);
+        v.selection = Some((0.15, 0.45));
+        v.begin_selection(1.85);
+        v.extend_selection(2.25);
+        assert_eq!(v.selection, Some((1.85, 2.25)));
+        v.extend_selection(1.50);
+        assert_eq!(v.selection, Some((1.50, 1.85)));
+        v.extend_selection(2.10);
+        assert_eq!(v.selection, Some((1.85, 2.10)));
+        v.finish_selection();
+        v.extend_selection(2.75);
+        assert_eq!(v.selection, Some((1.85, 2.10)));
+        v.begin_selection(2.25);
+        v.extend_selection(1.85);
+        assert_eq!(v.selection, Some((1.85, 2.25)));
     }
 
     #[test]

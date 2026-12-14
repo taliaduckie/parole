@@ -52,22 +52,32 @@ pub fn show(ui: &mut egui::Ui, app: &mut PraatlyApp, height: f32) {
             app.player.position_secs());
     }
 
-    // drag to select: first drag sets the anchor, subsequent motion extends from it
-    // the .min/.max at the end quietly handles dragging leftward without complaint
-    // guarding against an edge case that shouldn't exist but keeps existing anyway heh
-    if response.dragged() {
-        if let Some(pos) = response.interact_pointer_pos() {
-            let t = (app.view.start + (pos.x - rect.left()) as f64
-                     / rect.width() as f64 * (app.view.end - app.view.start))
-                    .clamp(app.view.start, app.view.end);
-            match app.view.selection {
-                None         => app.view.selection = Some((t, t)),
-                Some((s, _)) => app.view.selection = Some((s.min(t), s.max(t))),
-            }
+    // Keep the original press time, not the left edge of the sorted range.
+    // egui can recognize a drag after the pointer has already moved.
+    let start = app.view.start;
+    let end = app.view.end;
+    let time_at = |pos: egui::Pos2| {
+        let fraction = f64::from((pos.x - rect.left()) / rect.width()).clamp(0.0, 1.0);
+        start + fraction * (end - start)
+    };
+    let primary = egui::PointerButton::Primary;
+    let pointer = response.interact_pointer_pos();
+    if response.drag_started_by(primary) {
+        if let Some(origin) = ui.input(|i| i.pointer.press_origin()).or(pointer) {
+            app.view.begin_selection(time_at(origin));
         }
     }
-    // double-click to clear — simple, obvious, works
-    if response.double_clicked() { app.view.selection = None; }
+    if response.dragged_by(primary) || response.drag_stopped_by(primary) {
+        if let Some(pos) = pointer {
+            app.view.extend_selection(time_at(pos));
+        }
+    }
+    if !response.dragged_by(primary) {
+        app.view.finish_selection();
+    }
+    if response.double_clicked_by(primary) {
+        app.view.selection = None;
+    }
 
     // Mouse wheel / trackpad scroll = zoom around the cursor's time position.
     // Pinch-to-zoom on mac also feeds zoom_delta — multiply 'em together
