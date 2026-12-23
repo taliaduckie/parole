@@ -56,15 +56,17 @@ pub fn extract(buf: &AudioBuffer, settings: PitchSettings) -> PitchTrack {
 
 fn acf_f0(frame: &[f32], min_lag: usize, max_lag: usize, sr: f32, threshold: f32) -> Option<f32> {
     let n      = frame.len();
-    let energy: f32 = frame.iter().map(|&s| s * s).sum();
-    // silence check — if there's nothing there, we don't need to pretend otherwise
-    if energy < 1e-6 { return None; }
+    // A recording's DC offset is not periodic content. Center each frame
+    // before the energy gate and ACF so it cannot spuriously look voiced.
+    let mean = (frame.iter().map(|&sample| f64::from(sample)).sum::<f64>() / n as f64) as f32;
+    let energy: f32 = frame.iter().map(|&sample| (sample - mean).powi(2)).sum();
+    if !energy.is_finite() || energy < 1e-6 { return None; }
 
     // for each possible lag, compute normalized correlation and find the peak
     let (best_lag, best_corr) = (min_lag..=max_lag.min(n / 2))
         .map(|lag| {
             let corr = frame[..n - lag].iter().zip(&frame[lag..])
-                .map(|(&a, &b)| a * b).sum::<f32>() / energy;
+                .map(|(&a, &b)| (a - mean) * (b - mean)).sum::<f32>() / energy;
             (lag, corr)
         })
         .max_by(|a, b| a.1.partial_cmp(&b.1).unwrap())
@@ -125,11 +127,31 @@ mod tests {
         // pure silence: nothing in there to find. and we admit it
         let buf = AudioBuffer { samples: vec![0.0; 16000], sample_rate: 16000, channels: 1 };
         let track = extract(&buf, PitchSettings::default());
+        assert!(!track.frames.is_empty());
         assert!(
             track.frames.iter().all(|f| f.is_none()),
             "expected all-None for silence, got {:?}",
             &track.frames[..5.min(track.frames.len())]
         );
+    }
+
+    #[test]
+    fn extract_marks_dc_offset_without_oscillation_as_unvoiced() {
+        let buf = AudioBuffer { samples: vec![0.25; 16000], sample_rate: 16000, channels: 1 };
+        let track = extract(&buf, PitchSettings::default());
+        assert!(!track.frames.is_empty());
+        assert!(track.frames.iter().all(|frame| frame.is_none()));
+    }
+
+    #[test]
+    fn extract_finds_a_quiet_tone_despite_dc_offset() {
+        let mut buf = sine(200.0, 16000, 1.0);
+        for sample in &mut buf.samples {
+            *sample = 0.25 + *sample * 0.04;
+        }
+        let track = extract(&buf, PitchSettings::default());
+        let med = median_voiced(&track).expect("expected voiced frames for an offset sine");
+        assert!((med - 200.0).abs() < 5.0, "median F0 was {}, expected ~200", med);
     }
 
     #[test]
