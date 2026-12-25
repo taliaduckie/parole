@@ -34,13 +34,27 @@ impl AudioBuffer {
     }
 
     pub fn slice_mono(&self, start_sec: f64, end_sec: f64) -> Vec<f32> {
-        let mono = self.mono();
-        let sr   = self.sample_rate as f64;
-        let s    = (start_sec * sr) as usize;
-        // .min(mono.len()) is doing quiet heroics here — guarding against view_end
-        // drifting past the actual audio end. I've named it; I'm moving on
-        let e    = ((end_sec * sr) as usize).min(mono.len());
-        mono[s..e].to_vec()
+        if !start_sec.is_finite() || !end_sec.is_finite() || end_sec <= start_sec {
+            return Vec::new();
+        }
+        let channels = usize::from(self.channels);
+        if channels == 0 {
+            return Vec::new();
+        }
+        let rate = f64::from(self.sample_rate);
+        let len = self.samples.len();
+        let frame_to_sample = |seconds: f64| {
+            ((seconds * rate) as usize).saturating_mul(channels).min(len)
+        };
+        let slice = &self.samples[frame_to_sample(start_sec)..frame_to_sample(end_sec)];
+        if channels == 1 {
+            return slice.to_vec();
+        }
+        // Downmix only the visible or selected frames, not the whole recording.
+        slice
+            .chunks(channels)
+            .map(|frame| frame.iter().sum::<f32>() / channels as f32)
+            .collect()
     }
 }
 
@@ -181,6 +195,15 @@ mod tests {
         };
         // mono = [2, 3, 0, 6]; slice 0.25..0.75 → [3, 0]
         assert_eq!(buf.slice_mono(0.25, 0.75), vec![3.0, 0.0]);
+    }
+
+    #[test]
+    fn slice_mono_handles_disjoint_and_invalid_views() {
+        let buf = AudioBuffer { samples: vec![1.0, 2.0, 3.0, 4.0], sample_rate: 4, channels: 1 };
+        assert!(buf.slice_mono(1.2, 2.0).is_empty());
+        assert!(buf.slice_mono(0.75, 0.25).is_empty());
+        assert!(buf.slice_mono(f64::NAN, 1.0).is_empty());
+        assert_eq!(buf.slice_mono(-2.0, 0.5), vec![1.0, 2.0]);
     }
 
     fn write_pcm16_wav(path: &std::path::Path, samples: &[i16], sample_rate: u32, channels: u16) {
